@@ -1,0 +1,258 @@
+openapi: 3.1.0
+info:
+  title: FRIDGE Recipe API
+  version: 1.0.0
+  description: API локального каталога рецептов и подбора блюд по продуктам пользователя.
+servers:
+  - url: http://localhost:5000/api/v1
+    description: Локальная разработка Flask
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      summary: Проверить доступность API и базы данных
+      responses:
+        '200':
+          description: API и PostgreSQL доступны
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, database]
+                properties:
+                  status: { type: string, const: ok }
+                  database: { type: string, const: ok }
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /recipes/search:
+    post:
+      operationId: searchRecipes
+      summary: Подобрать рецепты по продуктам
+      description: Порядок выдачи — можно приготовить, затем меньше недостающих позиций, затем выше доля совпадений.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecipeSearchRequest'
+            example:
+              ingredients:
+                - { name: Помидоры, quantity: 3, unit: piece }
+                - { name: Сыр, quantity: null, unit: null }
+              include_missing: true
+              limit: 30
+      responses:
+        '200':
+          description: Список подходящих рецептов, включая рецепты с недостающими продуктами
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeSearchResponse'
+              example:
+                items:
+                  - id: recipe-001
+                    title: Омлет с сыром
+                    description: Нежный омлет для быстрого завтрака.
+                    category: breakfast
+                    prep_time_minutes: 12
+                    difficulty: easy
+                    rating: 4.8
+                    portions: 1
+                    image_url: null
+                    ingredients:
+                      - { ingredient_id: egg, name: Яйца, quantity: 3, unit: piece, amount_text: 3 шт., available: true, user_quantity: null, missing_quantity: null, quantity_status: not_provided }
+                      - { ingredient_id: cheese, name: Сыр, quantity: 40, unit: g, amount_text: 40 г, available: true, user_quantity: null, missing_quantity: null, quantity_status: not_provided }
+                      - { ingredient_id: milk, name: Молоко, quantity: 2, unit: tbsp, amount_text: 2 ст. л., available: false, user_quantity: null, missing_quantity: null, quantity_status: missing }
+                    missing_ingredients:
+                      - { ingredient_id: milk, name: Молоко, quantity: 2, unit: tbsp, amount_text: 2 ст. л., available: false, user_quantity: null, missing_quantity: null, quantity_status: missing }
+                    match: { available_ingredient_count: 2, total_ingredient_count: 3, missing_ingredient_count: 1, score: 0.667, can_cook: false }
+                meta: { total: 1, limit: 30 }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /recipes/{recipe_id}:
+    get:
+      operationId: getRecipe
+      summary: Получить состав и шаги рецепта
+      parameters:
+        - name: recipe_id
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      responses:
+        '200':
+          description: Рецепт и шаги приготовления
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [recipe]
+                properties:
+                  recipe:
+                    allOf:
+                      - $ref: '#/components/schemas/RecipeBase'
+                      - type: object
+                        required: [steps]
+                        properties:
+                          steps:
+                            type: array
+                            items: { $ref: '#/components/schemas/RecipeStep' }
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+components:
+  schemas:
+    PantryIngredient:
+      type: object
+      additionalProperties: false
+      required: [name]
+      allOf:
+        - if:
+            required: [quantity]
+            properties:
+              quantity: { type: number }
+          then:
+            properties:
+              unit: { type: string, minLength: 1 }
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        quantity: { type: [number, 'null'], exclusiveMinimum: 0 }
+        unit: { type: [string, 'null'], maxLength: 24, description: Код единицы (piece, g, kg, ml, l); при quantity=null передавать null }
+    RecipeSearchRequest:
+      type: object
+      additionalProperties: false
+      required: [ingredients]
+      properties:
+        ingredients:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/PantryIngredient' }
+        include_missing: { type: boolean, default: true }
+        limit: { type: integer, minimum: 1, maximum: 100, default: 30 }
+    RecipeIngredient:
+      type: object
+      required: [ingredient_id, name, quantity, unit, amount_text]
+      properties:
+        ingredient_id: { type: string }
+        name: { type: string }
+        quantity: { type: [number, 'null'], minimum: 0, description: Машинно-читаемое количество по рецепту }
+        unit: { type: [string, 'null'], description: Единица в согласованном каталоге единиц (например, piece, g, ml, tbsp) }
+        amount_text: { type: [string, 'null'], description: Локализованное количество для отображения }
+    MatchedRecipeIngredient:
+      allOf:
+        - $ref: '#/components/schemas/RecipeIngredient'
+        - type: object
+          required: [available, user_quantity, missing_quantity, quantity_status]
+          properties:
+            available: { type: boolean }
+            user_quantity: { type: [number, 'null'], description: Количество продукта у пользователя в единице ингредиента }
+            missing_quantity: { type: [number, 'null'], description: Дефицит относительно количества по рецепту }
+            quantity_status:
+              type: string
+              enum: [sufficient, insufficient, unknown, not_provided, missing]
+    RecipeMatch:
+      type: object
+      required: [available_ingredient_count, total_ingredient_count, missing_ingredient_count, score, can_cook]
+      properties:
+        available_ingredient_count: { type: integer, minimum: 0 }
+        total_ingredient_count: { type: integer, minimum: 0 }
+        missing_ingredient_count: { type: integer, minimum: 0 }
+        score: { type: number, minimum: 0, maximum: 1 }
+        can_cook: { type: boolean }
+    RecipeBase:
+      type: object
+      required: [id, title, description, category, prep_time_minutes, difficulty, portions, ingredients]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        description: { type: string }
+        category: { type: string, enum: [breakfast, pasta, salad, soup, bake, dessert, other] }
+        prep_time_minutes: { type: [integer, 'null'], minimum: 0 }
+        difficulty: { type: string, enum: [very_easy, easy, medium, hard] }
+        rating: { type: [number, 'null'], minimum: 0, maximum: 5 }
+        portions: { type: [number, 'null'], exclusiveMinimum: 0 }
+        image_url: { type: [string, 'null'], format: uri }
+        ingredients:
+          type: array
+          items: { $ref: '#/components/schemas/RecipeIngredient' }
+    RecipeSearchResult:
+      allOf:
+        - $ref: '#/components/schemas/RecipeBase'
+        - type: object
+          required: [ingredients, missing_ingredients, match]
+          properties:
+            ingredients:
+              type: array
+              items: { $ref: '#/components/schemas/MatchedRecipeIngredient' }
+            missing_ingredients:
+              type: array
+              items: { $ref: '#/components/schemas/MatchedRecipeIngredient' }
+            match: { $ref: '#/components/schemas/RecipeMatch' }
+    RecipeStep:
+      type: object
+      additionalProperties: false
+      required: [step_number, instruction]
+      properties:
+        step_number: { type: integer, minimum: 1 }
+        instruction: { type: string, minLength: 1 }
+    RecipeSearchResponse:
+      type: object
+      required: [items, meta]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/RecipeSearchResult' }
+        meta:
+          type: object
+          required: [total, limit]
+          properties:
+            total: { type: integer, minimum: 0 }
+            limit: { type: integer, minimum: 1 }
+    ApiError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details:
+              type: array
+              items:
+                type: object
+                required: [field, message]
+                properties:
+                  field: { type: string }
+                  message: { type: string }
+  responses:
+    BadRequest:
+      description: Некорректный JSON или тело запроса
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    ValidationError:
+      description: Ошибка проверки полей
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    NotFound:
+      description: Рецепт не найден
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    ServerError:
+      description: Внутренняя ошибка без traceback и SQL в ответе
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    ServiceUnavailable:
+      description: API или PostgreSQL временно недоступны
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
