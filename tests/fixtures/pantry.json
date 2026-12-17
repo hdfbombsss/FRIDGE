@@ -1,0 +1,9 @@
+{
+  "ingredients": [
+    { "id": "potato", "quantity": "300", "unit": "g" },
+    { "id": "carrot", "quantity": "100", "unit": "g" },
+    { "id": "onion", "quantity": "60", "unit": "g" },
+    { "id": "oil", "quantity": "10", "unit": "ml" },
+    { "id": "salt", "quantity": "3", "unit": "g" }
+  ]
+}

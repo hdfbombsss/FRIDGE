@@ -1,0 +1,39 @@
+:root {
+  font-family: system-ui, sans-serif;
+  line-height: 1.55;
+  color: #23332d;
+  background: #f3f5ef;
+}
+
+body { margin: 0; }
+main { max-width: 52rem; margin: auto; padding: 2rem 1rem 4rem; }
+h1 { font-size: clamp(2rem, 6vw, 3.25rem); letter-spacing: -.045em; }
+h2, h3, h4 { line-height: 1.25; }
+fieldset, article {
+  min-width: 0;
+  background: white;
+  border: 1px solid #c9d3c8;
+  border-radius: .75rem;
+  padding: 1rem 1.25rem;
+}
+legend { padding: 0 .4rem; font-weight: 700; }
+.ingredient-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .55rem; }
+.ingredient, .ingredient label { display: flex; align-items: center; gap: .4rem; }
+.ingredient input[type=checkbox] { width: 1.15rem; height: 1.15rem; flex-shrink: 0; accent-color: #25553e; }
+.quantity { box-sizing: border-box; width: 4.25rem; padding: .375rem; }
+button, input { font: inherit; }
+button {
+  background: #25553e;
+  color: white;
+  border: 0;
+  border-radius: .4rem;
+  padding: .5rem .75rem;
+  cursor: pointer;
+  text-align: left;
+}
+form button { margin-top: 1rem; }
+button:disabled { opacity: .65; cursor: default; }
+.results { padding: 0; list-style: none; }
+.results li { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin: .55rem 0; }
+:focus-visible { outline: 3px solid #8e3f1b; outline-offset: 3px; }
+[role=alert] { color: #8e2d20; }

@@ -1,0 +1,12 @@
+**
+!Dockerfile
+!requirements.txt
+!fridge/
+!fridge/**
+fridge/**/__pycache__/
+!frontend/
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/index.html
+!frontend/src/
+!frontend/src/**

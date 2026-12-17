@@ -1,0 +1,64 @@
+name: FRIDGE CI
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main, develop, "codex/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Build, lint and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      DATABASE_URL: postgresql://fridge:fridge@127.0.0.1:5432/fridge
+      FRIDGE_TEST_DATABASE_URL: postgresql://fridge:fridge@127.0.0.1:5432/fridge
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: fridge
+          POSTGRES_USER: fridge
+          POSTGRES_PASSWORD: fridge
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fridge -d fridge"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install Python dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: Lint and compile Python
+        run: |
+          python -m ruff check fridge tests
+          python -m compileall -q fridge
+      - name: Unit and PostgreSQL API tests
+        run: python -m pytest -q
+      - name: Build the React acceptance client
+        run: |
+          npm ci --prefix frontend
+          npm run build --prefix frontend
+      - name: Prepare the browser test catalog
+        run: python -m flask --app fridge seed
+      - name: Browser integration
+        working-directory: frontend
+        run: |
+          npx playwright install --with-deps chromium
+          npm test
