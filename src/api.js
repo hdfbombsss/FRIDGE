@@ -17,7 +17,10 @@ async function request(path, options = {}) {
 }
 
 export async function searchRecipes(ingredients, signal) {
-  if (useMockApi) return { items: searchMockRecipes(ingredients), meta: { total: recipes.length } };
+  if (useMockApi) {
+    const items = searchMockRecipes(ingredients);
+    return { items, meta: { total: items.length } };
+  }
   const data = await request('/recipes/search', {
     method: 'POST',
     signal,
@@ -27,7 +30,7 @@ export async function searchRecipes(ingredients, signal) {
 }
 
 export async function getRecipe(id, signal) {
-  if (useMockApi) return searchMockRecipes([]).find((recipe) => recipe.id === id) || null;
+  if (useMockApi) return recipes.find((recipe) => recipe.id === id) || null;
   const data = await request(`/recipes/${encodeURIComponent(id)}`, { signal });
   return data.recipe;
 }

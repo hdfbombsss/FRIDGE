@@ -69,6 +69,10 @@ function RecipeCard({ recipe, saved, onToggleSave, onOpen }) {
 function RecipeModal({ recipe, pantry, onClose }) {
   const [details, setDetails] = useState(recipe);
   const [error, setError] = useState('');
+  const dialogRef = useRef(null);
+  const previousFocusRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
   useEffect(() => {
     setDetails(recipe); setError('');
     if (!recipe || useMockApi) return undefined;
@@ -78,14 +82,48 @@ function RecipeModal({ recipe, pantry, onClose }) {
   }, [recipe]);
   useEffect(() => {
     if (!recipe) return undefined;
-    const onKey = (event) => { if (event.key === 'Escape') onClose(); };
+    const dialog = dialogRef.current;
+    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const getFocusable = () => Array.from(dialog?.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])') || []);
+    (getFocusable()[0] || dialog)?.focus();
+    const onKey = (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key === 'Tab') {
+        const focusable = getFocusable();
+        if (!focusable.length) {
+          event.preventDefault();
+          dialog?.focus();
+          return;
+        }
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (!dialog?.contains(document.activeElement)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        } else if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    };
     document.addEventListener('keydown', onKey); document.body.style.overflow = 'hidden';
-    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
-  }, [recipe, onClose]);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = '';
+      previousFocusRef.current?.focus?.();
+    };
+  }, [recipe]);
   if (!recipe) return null;
   const missing = getMissing(recipe);
   const ingredients = getIngredients(details);
-  return <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><section className="recipe-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><button className="modal-close" onClick={onClose} type="button" aria-label="Закрыть">×</button><div className="modal-visual" style={{ '--bg': bgOf(recipe), '--food': recipe.food_color || '#d89550' }}><span className="modal-category">{categoryLabel(recipe)}</span><FoodArt recipe={recipe} large /></div><div className="modal-content"><div className="modal-meta"><span>◷ {recipe.prep_time_minutes ?? '—'} минут</span>{recipe.rating != null && <span>★ {Number(recipe.rating).toFixed(1)}</span>}<span>{difficultyLabel(recipe)}</span></div><h2 id="modal-title">{recipe.title}</h2><p className="modal-description">{recipe.description || 'Домашний рецепт из привычных продуктов.'}</p><div className="modal-columns"><div><h3>Ингредиенты</h3><ul>{ingredients.map((item) => <li key={item.ingredient_id || item.name}>{item.name}{formatIngredientAmount(item) && ` — ${formatIngredientAmount(item)}`}{item.available && <span className="ingredient-ok"> ✓</span>}</li>)}</ul></div><div><h3>Как приготовить</h3>{details.steps?.length ? <ol>{details.steps.map((step, index) => <li key={index}>{typeof step === 'string' ? step : step.instruction}</li>)}</ol> : <p className="modal-loading">{error ? 'Шаги недоступны.' : 'Загружаем шаги…'}</p>}</div></div><div className={`modal-missing ${missing.length === 0 ? 'ready' : ''}`}>{missing.length === 0 ? 'У вас есть всё необходимое — можно готовить!' : `Не хватает: ${describeMissing(missing)}.`}</div>{error && <p className="api-error compact">{error}</p>}</div></section></div>;
+  return <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><section ref={dialogRef} tabIndex={-1} className="recipe-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><button className="modal-close" onClick={onClose} type="button" aria-label="Закрыть">×</button><div className="modal-visual" style={{ '--bg': bgOf(recipe), '--food': recipe.food_color || '#d89550' }}><span className="modal-category">{categoryLabel(recipe)}</span><FoodArt recipe={recipe} large /></div><div className="modal-content"><div className="modal-meta"><span>◷ {recipe.prep_time_minutes ?? '—'} минут</span>{recipe.rating != null && <span>★ {Number(recipe.rating).toFixed(1)}</span>}<span>{difficultyLabel(recipe)}</span></div><h2 id="modal-title">{recipe.title}</h2><p className="modal-description">{recipe.description || 'Домашний рецепт из привычных продуктов.'}</p><div className="modal-columns"><div><h3>Ингредиенты</h3><ul>{ingredients.map((item) => <li key={item.ingredient_id || item.name}>{item.name}{formatIngredientAmount(item) && ` — ${formatIngredientAmount(item)}`}{item.available && <span className="ingredient-ok"> ✓</span>}</li>)}</ul></div><div><h3>Как приготовить</h3>{details.steps?.length ? <ol>{details.steps.map((step, index) => <li key={index}>{typeof step === 'string' ? step : step.instruction}</li>)}</ol> : <p className="modal-loading">{error ? 'Шаги недоступны.' : 'Загружаем шаги…'}</p>}</div></div><div className={`modal-missing ${missing.length === 0 ? 'ready' : ''}`}>{missing.length === 0 ? 'У вас есть всё необходимое — можно готовить!' : `Не хватает: ${describeMissing(missing)}.`}</div>{error && <p className="api-error compact">{error}</p>}</div></section></div>;
 }
 
 export default function App() {

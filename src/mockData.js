@@ -15,12 +15,15 @@ export const recipes = [
 
 const aliases = { яйцо: 'яйца', томат: 'помидоры', томаты: 'помидоры', помидор: 'помидоры', картошка: 'картофель', курица: 'куриное филе', бананы: 'банан', огурцы: 'огурец', луковица: 'лук' };
 export const normalizeIngredient = (value) => {
-  const normalized = String(value).trim().toLocaleLowerCase('ru').replace(/ё/g, 'е');
+  const normalized = String(value).trim().replace(/\s+/gu, ' ').toLocaleLowerCase('ru').replace(/ё/g, 'е');
   return aliases[normalized] || normalized;
 };
 
-export function searchMockRecipes(ingredientNames) {
-  const pantry = ingredientNames.map(({ name, quantity, unit }) => ({ name: normalizeIngredient(name), quantity, unit }));
+export function searchMockRecipes(ingredientNames = []) {
+  const pantry = (Array.isArray(ingredientNames) ? ingredientNames : [])
+    .filter((ingredient) => String(ingredient?.name ?? '').trim())
+    .map(({ name, quantity, unit }) => ({ name: normalizeIngredient(name), quantity, unit }));
+  if (pantry.length === 0) return [];
   return recipes.map((recipe) => {
     const ingredients = recipe.ingredients.map(([name, amount]) => {
       const parsed = amount.match(/^(\d+(?:[.,]\d+)?|½|¼|¾)\s*(.*)$/u);
