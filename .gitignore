@@ -11,3 +11,7 @@ __pycache__/
 *.pem
 .idea/
 .vscode/
+.env.local
+
+playwright-report/
+test-results/
