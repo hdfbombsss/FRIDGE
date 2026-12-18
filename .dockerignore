@@ -1,0 +1,6 @@
+**
+!Dockerfile
+!requirements.txt
+!fridge/
+!fridge/**
+fridge/**/__pycache__/
