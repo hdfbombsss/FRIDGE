@@ -23,6 +23,7 @@
 - [ИСР в Markdown](docs/ISR_recipe_project.md)
 - [Плановые человеко-часы по ИСР](docs/WBS_hours.md)
 - [Диаграмма Ганта](docs/GANTT.md)
+- [ЛР №9: расчёт показателей освоенного объёма (EVM), отчёт Word](docs/FRIDGE_LR9_Report_2026-12-08.docx)
 - [Риски проекта и план реагирования](docs/RISK_ACTIONS.md)
 - [План от 5 ноября — архив](docs/PLAN_2026-11-05.md)
 - [Состояние проекта на 5 ноября](docs/STATUS_2026-11-05.md)
